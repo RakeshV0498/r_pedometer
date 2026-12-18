@@ -74,7 +74,7 @@ fun PremiumCard(
     val shape = RoundedCornerShape(24.dp)
     val dark = isDark()
     val border: Brush = if (dark) Brush.linearGradient(listOf(Color.White.copy(0.16f), Color.White.copy(0.03f)))
-    else SolidColor(Color(0xFFE2E9F3))
+    else SolidColor(Color(0xFFE1E9E7))
     Column(
         modifier.fillMaxWidth()
             .shadow(if (dark) 0.dp else 8.dp, shape, ambientColor = Color(0x1A1B2B4B), spotColor = Color(0x1A1B2B4B))
@@ -93,25 +93,14 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: String? 
     }
 }
 
-/** Dark hero surface with softly drifting colour glows. */
+/** Calm green hero surface: two close shades of one hue, no glows. */
 @Composable
 fun HeroBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val t by rememberInfiniteTransition(label = "hero").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Reverse), label = "drift",
-    )
     Box(
         modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 44.dp, bottomEnd = 44.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF0F2C45), Ink)))
+            .clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp))
+            .background(Brush.verticalGradient(listOf(HeroTop, HeroBottom)))
     ) {
-        Canvas(Modifier.matchParentSize()) {
-            val r1 = size.width * 0.75f
-            val c1 = Offset(size.width * (0.15f + 0.25f * t), size.height * 0.28f)
-            drawCircle(Brush.radialGradient(listOf(Emerald.copy(0.38f), Color.Transparent), c1, r1), r1, c1)
-            val r2 = size.width * 0.65f
-            val c2 = Offset(size.width * (0.95f - 0.3f * t), size.height * 0.7f)
-            drawCircle(Brush.radialGradient(listOf(Cyan.copy(0.30f), Color.Transparent), c2, r2), r2, c2)
-        }
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp), content = content)
     }
 }
@@ -151,7 +140,7 @@ fun FloatingNav(selected: Int, items: List<Pair<ImageVector, String>>, onSelect:
         modifier.navigationBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp)
             .shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(shape).background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, if (isDark()) Color.White.copy(0.1f) else Color(0xFFE2E9F3), shape)
+            .border(1.dp, if (isDark()) Color.White.copy(0.1f) else Color(0xFFE1E9E7), shape)
             .padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -273,57 +262,28 @@ fun ProgressRing(steps: Long, goal: Int, modifier: Modifier = Modifier) {
     val animated by animateFloatAsState(target, tween(1700, easing = EaseOutCubic), label = "steps")
     val progress = (animated / goal).coerceIn(0f, 1f)
     val done = steps >= goal
-    val glow by rememberInfiniteTransition(label = "glow").animateFloat(
-        0.35f, 0.9f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "ga",
-    )
-    Box(modifier.size(280.dp), Alignment.Center) {
+    val ringColor = Color(0xFFD9FBEE)
+    Box(modifier.size(264.dp), Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val c = center
-            val tickOuter = size.minDimension / 2
-            val tickInner = tickOuter - 9.dp.toPx()
-            val lit = (60 * progress).toInt()
-            for (i in 0 until 60) {
-                val a = Math.toRadians(i * 6.0 - 90)
-                val on = i < lit
-                drawLine(
-                    if (on) Emerald.copy(alpha = if (done) glow else 1f) else Color.White.copy(0.14f),
-                    Offset(c.x + (tickInner * cos(a)).toFloat(), c.y + (tickInner * sin(a)).toFloat()),
-                    Offset(c.x + (tickOuter * cos(a)).toFloat(), c.y + (tickOuter * sin(a)).toFloat()),
-                    strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round,
-                )
-            }
-            val w = 20.dp.toPx()
-            val d = (size.minDimension - 2 * 26.dp.toPx()) - w
-            val topLeft = Offset(c.x - d / 2, c.y - d / 2)
+            val w = 22.dp.toPx()
+            val d = size.minDimension - w - 8.dp.toPx()
+            val topLeft = Offset(center.x - d / 2, center.y - d / 2)
             val arc = Size(d, d)
-            drawArc(Color.White.copy(0.1f), 0f, 360f, false, topLeft, arc, style = Stroke(w))
-            rotate(-90f, c) {
-                if (done) drawArc(Emerald.copy(alpha = glow * 0.35f), 0f, 360f, false, topLeft, arc, style = Stroke(w + 16.dp.toPx()))
-                drawArc(
-                    Brush.sweepGradient(listOf(Cyan, Emerald, Cyan), c), 0f, 360f * progress, false,
-                    topLeft, arc, style = Stroke(w, cap = StrokeCap.Round),
-                )
-            }
-            val a = Math.toRadians(-90 + 360.0 * progress)
-            val r = d / 2
-            val tip = Offset(c.x + (r * cos(a)).toFloat(), c.y + (r * sin(a)).toFloat())
-            if (progress > 0.01f) {
-                drawCircle(Color.White, w / 2 + 2.dp.toPx(), tip)
-                drawCircle(Emerald, w / 4, tip)
-            }
+            drawArc(Color.White.copy(0.16f), 0f, 360f, false, topLeft, arc, style = Stroke(w))
+            drawArc(ringColor, -90f, 360f * progress, false, topLeft, arc, style = Stroke(w, cap = StrokeCap.Round))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("STEPS TODAY", color = Color.White.copy(0.6f), fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
-            Text("%,d".format(animated.roundToLong()), color = Color.White, fontSize = 54.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
-            Text("of %,d".format(goal), color = Color.White.copy(0.7f), fontSize = 14.sp)
+            Text("STEPS TODAY", color = Color.White.copy(0.65f), fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
+            Text("%,d".format(animated.roundToLong()), color = Color.White, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
+            Text("of %,d".format(goal), color = Color.White.copy(0.75f), fontSize = 14.sp)
             Spacer(Modifier.height(8.dp))
             Box(
-                Modifier.clip(CircleShape).background(if (done) AccentBrush else SolidColor(Color.White.copy(0.14f)))
+                Modifier.clip(CircleShape).background(if (done) Color.White else Color.White.copy(0.16f))
                     .padding(horizontal = 12.dp, vertical = 4.dp)
             ) {
                 Text(
                     if (done) "GOAL REACHED ✓" else "${(progress * 100).toInt()}%",
-                    color = if (done) Ink else Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                    color = if (done) HeroBottom else Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp,
                 )
             }
         }
@@ -413,7 +373,7 @@ fun BarChart(bars: List<Bar>, goal: Long?, modifier: Modifier = Modifier, labelE
     val max = maxOf(goal ?: 1L, bars.maxOf { it.value }, 1L).toFloat() * 1.12f
     val track = MaterialTheme.colorScheme.surfaceVariant
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val missed = if (isDark()) Color(0xFF3C4B6E) else Color(0xFFB9C6DD)
+    val missed = if (isDark()) Color(0xFF3A474B) else Color(0xFFC3D0CE)
 
     Column(modifier) {
         Text(
@@ -433,7 +393,7 @@ fun BarChart(bars: List<Bar>, goal: Long?, modifier: Modifier = Modifier, labelE
                 val h = (size.height * (b.value / max) * grow.value).coerceAtLeast(barW)
                 drawRoundRect(track, Offset(x, 0f), Size(barW, size.height), CornerRadius(barW / 2), alpha = 0.45f)
                 val met = goal != null && b.value >= goal
-                val brush = if (met) Brush.verticalGradient(listOf(Emerald, Cyan)) else SolidColor(missed)
+                val brush = if (met) SolidColor(Emerald) else SolidColor(missed)
                 drawRoundRect(brush, Offset(x, size.height - h), Size(barW, h), CornerRadius(barW / 2), alpha = if (i == sel || b.highlight || sel < 0) 1f else 0.55f)
                 if (i == sel) drawRoundRect(Color.White, Offset(x, size.height - h), Size(barW, h), CornerRadius(barW / 2), style = Stroke(1.5.dp.toPx()), alpha = 0.7f)
             }

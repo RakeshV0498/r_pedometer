@@ -30,7 +30,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
-fun StatsScreen(state: UiState) {
+fun StatsScreen(state: UiState, openWeekly: () -> Unit) {
     val s = state.settings
     val goal = s.dailyGoal
     val d = state.derived
@@ -78,6 +78,8 @@ fun StatsScreen(state: UiState) {
                 BarChart(bars, goal.toLong(), labelEvery = if (range == 1) 5 else 1, height = 160.dp)
             }
         }
+
+        item { WeeklyGoalCard(state, openWeekly, Modifier.padding(horizontal = 20.dp)) }
 
         item { SectionTitle("Personal records") }
         item {

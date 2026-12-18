@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,6 +35,7 @@ import com.rpedometer.app.data.HealthRepository
 fun AppRoot(vm: MainViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var weekly by rememberSaveable { mutableStateOf(false) }
 
     StepTheme(state.settings.themeMode) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -44,13 +48,13 @@ fun AppRoot(vm: MainViewModel) {
                         transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }, label = "tab",
                     ) { t ->
                         when (t) {
-                            0 -> TodayScreen(vm, state) { tab = 2 }
-                            1 -> StatsScreen(state)
+                            0 -> TodayScreen(vm, state, openRewards = { tab = 2 }, openWeekly = { weekly = true })
+                            1 -> StatsScreen(state) { weekly = true }
                             2 -> RewardsScreen(state)
                             else -> ProfileScreen(vm, state)
                         }
                     }
-                    FloatingNav(
+                    if (!weekly) FloatingNav(
                         tab,
                         listOf(
                             Icons.AutoMirrored.Filled.DirectionsWalk to "Today",
@@ -60,6 +64,9 @@ fun AppRoot(vm: MainViewModel) {
                         ),
                         { tab = it }, Modifier.align(Alignment.BottomCenter),
                     )
+                    AnimatedVisibility(weekly, enter = slideInHorizontally { it } + fadeIn(), exit = slideOutHorizontally { it } + fadeOut()) {
+                        WeeklyGoalScreen(vm, state) { weekly = false }
+                    }
                 }
             }
         }

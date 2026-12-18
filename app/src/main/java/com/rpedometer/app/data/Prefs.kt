@@ -26,6 +26,10 @@ data class Settings(
     val restDay: Int = 0,
     /** 0 = system, 1 = light, 2 = dark. */
     val themeMode: Int = 2,
+    /** 0 = automatic (daily goal x 7). */
+    val weeklyStepGoal: Int = 0,
+    /** Weekly active goal in estimated heart points (WHO suggests 150). */
+    val weeklyPointsGoal: Int = 150,
 )
 
 /** Last known numbers, shown by the home-screen widget. */
@@ -42,6 +46,8 @@ class Prefs(private val context: Context) {
     private val miles = booleanPreferencesKey("miles")
     private val rest = intPreferencesKey("rest")
     private val theme = intPreferencesKey("theme")
+    private val wSteps = intPreferencesKey("w_steps")
+    private val wPoints = intPreferencesKey("w_points")
     private val sSteps = longPreferencesKey("snap_steps")
     private val sGoal = intPreferencesKey("snap_goal")
     private val sStreak = intPreferencesKey("snap_streak")
@@ -53,6 +59,7 @@ class Prefs(private val context: Context) {
             it[goal] ?: d.dailyGoal, it[remind] ?: d.remindersEnabled, it[hour] ?: d.reminderHour,
             it[onboarded] ?: false, it[name] ?: "", it[height] ?: d.heightCm, it[weight] ?: d.weightKg,
             it[miles] ?: false, it[rest] ?: 0, it[theme] ?: d.themeMode,
+            it[wSteps] ?: 0, it[wPoints] ?: d.weeklyPointsGoal,
         )
     }
 
@@ -63,6 +70,7 @@ class Prefs(private val context: Context) {
             it[goal] = s.dailyGoal; it[remind] = s.remindersEnabled; it[hour] = s.reminderHour
             it[onboarded] = s.onboarded; it[name] = s.name; it[height] = s.heightCm; it[weight] = s.weightKg
             it[miles] = s.useMiles; it[rest] = s.restDay; it[theme] = s.themeMode
+            it[wSteps] = s.weeklyStepGoal; it[wPoints] = s.weeklyPointsGoal
         }
     }
 

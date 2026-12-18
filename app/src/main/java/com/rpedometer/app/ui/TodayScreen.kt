@@ -34,7 +34,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-fun TodayScreen(vm: MainViewModel, state: UiState, openRewards: () -> Unit) {
+fun TodayScreen(vm: MainViewModel, state: UiState, openRewards: () -> Unit, openWeekly: () -> Unit) {
     val ctx = LocalContext.current
     val s = state.settings
     val goal = s.dailyGoal
@@ -121,6 +121,8 @@ fun TodayScreen(vm: MainViewModel, state: UiState, openRewards: () -> Unit) {
                     StatTile("⏱️", "${Estimates.activeMinutes(state.todaySteps)}", "active min", Violet, Modifier.weight(1f))
                 }
             }
+
+            item { WeeklyGoalCard(state, openWeekly, Modifier.padding(horizontal = 20.dp)) }
 
             if (state.hasExtras || state.heart != null || state.sleep != null) {
                 item {

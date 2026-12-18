@@ -63,8 +63,8 @@ fun OnboardingScreen(vm: MainViewModel, state: UiState) {
                                     Modifier.fillMaxWidth(), label = { Text("Your name (optional)") }, singleLine = true, shape = RoundedCornerShape(16.dp),
                                 )
                                 Spacer(Modifier.height(8.dp))
-                                Stepper("Height", "${s.heightCm} cm", { vm.update { it.copy(heightCm = (it.heightCm - 1).coerceAtLeast(120)) } }, { vm.update { it.copy(heightCm = (it.heightCm + 1).coerceAtMost(220)) } })
-                                Stepper("Weight", "${s.weightKg} kg", { vm.update { it.copy(weightKg = (it.weightKg - 1).coerceAtLeast(30)) } }, { vm.update { it.copy(weightKg = (it.weightKg + 1).coerceAtMost(200)) } })
+                                NumberStepper("Height", s.heightCm, "cm", 100..230, { v -> vm.update { it.copy(heightCm = v) } })
+                                NumberStepper("Weight", s.weightKg, "kg", 20..300, { v -> vm.update { it.copy(weightKg = v) } })
                                 Spacer(Modifier.height(8.dp))
                                 Text("Daily step goal", fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.height(8.dp))

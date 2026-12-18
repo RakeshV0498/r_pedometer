@@ -63,14 +63,14 @@ fun ProfileScreen(vm: MainViewModel, state: UiState) {
                     Modifier.fillMaxWidth(), label = { Text("Your name") }, singleLine = true, shape = RoundedCornerShape(16.dp),
                 )
                 Spacer(Modifier.height(10.dp))
-                Stepper("Height", "${s.heightCm} cm", { vm.update { it.copy(heightCm = (it.heightCm - 1).coerceAtLeast(120)) } }, { vm.update { it.copy(heightCm = (it.heightCm + 1).coerceAtMost(220)) } })
-                Stepper("Weight", "${s.weightKg} kg", { vm.update { it.copy(weightKg = (it.weightKg - 1).coerceAtLeast(30)) } }, { vm.update { it.copy(weightKg = (it.weightKg + 1).coerceAtMost(200)) } })
+                NumberStepper("Height", s.heightCm, "cm", 100..230, { v -> vm.update { it.copy(heightCm = v) } })
+                NumberStepper("Weight", s.weightKg, "kg", 20..300, { v -> vm.update { it.copy(weightKg = v) } })
             }
         }
 
         item {
             SettingCard("🎯 Daily goal", "Your streak grows every day you reach it") {
-                Text("%,d steps".format(goal.roundToInt()), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+                NumberStepper("Steps per day", s.dailyGoal, "steps", 1000..50000, { v -> goal = v.toFloat(); vm.update(true) { it.copy(dailyGoal = v) } }, step = 500)
                 Slider(
                     goal, { goal = it }, onValueChangeFinished = { vm.update(true) { it.copy(dailyGoal = (goal / 250).roundToInt() * 250) } },
                     valueRange = 2000f..25000f,
