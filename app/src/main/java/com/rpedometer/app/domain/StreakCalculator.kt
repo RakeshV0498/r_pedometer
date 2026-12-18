@@ -25,7 +25,7 @@ object StreakCalculator {
         var run = 0
         val first = stepsByDay.keys.minOrNull()
         if (first != null) {
-            var d = first
+            var d: LocalDate = first
             while (!d.isAfter(today)) {
                 if (met(d)) {
                     run++
