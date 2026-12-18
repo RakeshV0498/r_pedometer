@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -15,20 +17,63 @@ data class Settings(
     val dailyGoal: Int = 8000,
     val remindersEnabled: Boolean = true,
     val reminderHour: Int = 19,
+    val onboarded: Boolean = false,
+    val name: String = "",
+    val heightCm: Int = 170,
+    val weightKg: Int = 70,
+    val useMiles: Boolean = false,
+    /** 0 = none, 1..7 = java.time.DayOfWeek value (Mon..Sun) that never breaks the streak. */
+    val restDay: Int = 0,
+    /** 0 = system, 1 = light, 2 = dark. */
+    val themeMode: Int = 2,
 )
 
+/** Last known numbers, shown by the home-screen widget. */
+data class Snapshot(val steps: Long = 0, val goal: Int = 8000, val streak: Int = 0, val updated: Long = 0)
+
 class Prefs(private val context: Context) {
-    private val goalKey = intPreferencesKey("goal")
-    private val remindKey = booleanPreferencesKey("remind")
-    private val hourKey = intPreferencesKey("hour")
+    private val goal = intPreferencesKey("goal")
+    private val remind = booleanPreferencesKey("remind")
+    private val hour = intPreferencesKey("hour")
+    private val onboarded = booleanPreferencesKey("onboarded")
+    private val name = stringPreferencesKey("name")
+    private val height = intPreferencesKey("height")
+    private val weight = intPreferencesKey("weight")
+    private val miles = booleanPreferencesKey("miles")
+    private val rest = intPreferencesKey("rest")
+    private val theme = intPreferencesKey("theme")
+    private val sSteps = longPreferencesKey("snap_steps")
+    private val sGoal = intPreferencesKey("snap_goal")
+    private val sStreak = intPreferencesKey("snap_streak")
+    private val sTime = longPreferencesKey("snap_time")
 
     val settings: Flow<Settings> = context.store.data.map {
-        Settings(it[goalKey] ?: 8000, it[remindKey] ?: true, it[hourKey] ?: 19)
+        val d = Settings()
+        Settings(
+            it[goal] ?: d.dailyGoal, it[remind] ?: d.remindersEnabled, it[hour] ?: d.reminderHour,
+            it[onboarded] ?: false, it[name] ?: "", it[height] ?: d.heightCm, it[weight] ?: d.weightKg,
+            it[miles] ?: false, it[rest] ?: 0, it[theme] ?: d.themeMode,
+        )
     }
 
     suspend fun current(): Settings = settings.first()
 
-    suspend fun setGoal(goal: Int) = context.store.edit { it[goalKey] = goal }
-    suspend fun setReminders(enabled: Boolean) = context.store.edit { it[remindKey] = enabled }
-    suspend fun setReminderHour(hour: Int) = context.store.edit { it[hourKey] = hour }
+    suspend fun save(s: Settings) {
+        context.store.edit {
+            it[goal] = s.dailyGoal; it[remind] = s.remindersEnabled; it[hour] = s.reminderHour
+            it[onboarded] = s.onboarded; it[name] = s.name; it[height] = s.heightCm; it[weight] = s.weightKg
+            it[miles] = s.useMiles; it[rest] = s.restDay; it[theme] = s.themeMode
+        }
+    }
+
+    suspend fun saveSnapshot(s: Snapshot) {
+        context.store.edit {
+            it[sSteps] = s.steps; it[sGoal] = s.goal; it[sStreak] = s.streak; it[sTime] = s.updated
+        }
+    }
+
+    suspend fun snapshot(): Snapshot {
+        val p = context.store.data.first()
+        return Snapshot(p[sSteps] ?: 0, p[sGoal] ?: 8000, p[sStreak] ?: 0, p[sTime] ?: 0)
+    }
 }

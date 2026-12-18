@@ -2,18 +2,26 @@ package com.rpedometer.app.ui
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,31 +33,41 @@ fun AppRoot(vm: MainViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
-    StepTheme {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            bottomBar = {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                    val colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer)
-                    NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.AutoMirrored.Filled.DirectionsWalk, null) }, label = { Text("Today") }, colors = colors)
-                    NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Filled.EmojiEvents, null) }, label = { Text("Progress") }, colors = colors)
-                    NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Filled.Settings, null) }, label = { Text("Settings") }, colors = colors)
-                }
-            },
-        ) { pad ->
-            Box(Modifier.padding(bottom = pad.calculateBottomPadding()).fillMaxSize()) {
-                Crossfade(tab, label = "tab") { t ->
-                    when (t) {
-                        0 -> TodayScreen(vm, state)
-                        1 -> ProgressScreen(state)
-                        else -> SettingsScreen(vm, state)
+    StepTheme(state.settings.themeMode) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            when {
+                !state.settingsLoaded -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                !state.settings.onboarded -> OnboardingScreen(vm, state)
+                else -> {
+                    AnimatedContent(
+                        tab, Modifier.fillMaxSize(),
+                        transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }, label = "tab",
+                    ) { t ->
+                        when (t) {
+                            0 -> TodayScreen(vm, state) { tab = 2 }
+                            1 -> StatsScreen(state)
+                            2 -> RewardsScreen(state)
+                            else -> ProfileScreen(vm, state)
+                        }
                     }
+                    FloatingNav(
+                        tab,
+                        listOf(
+                            Icons.AutoMirrored.Filled.DirectionsWalk to "Today",
+                            Icons.Filled.Insights to "Stats",
+                            Icons.Filled.EmojiEvents to "Rewards",
+                            Icons.Filled.Person to "Profile",
+                        ),
+                        { tab = it }, Modifier.align(Alignment.BottomCenter),
+                    )
                 }
             }
         }
     }
 }
+
+/** Space so scrolling content clears the floating nav bar. */
+val NavClearance = 120.dp
 
 /** Launches the Health Connect permission dialog. */
 @Composable
@@ -60,6 +78,13 @@ fun rememberConnect(vm: MainViewModel): () -> Unit {
     return { launcher.launch(HealthRepository.requestedPermissions) }
 }
 
-fun Context.tryStart(intent: android.content.Intent) {
+fun Context.tryStart(intent: Intent) {
     try { startActivity(intent) } catch (_: ActivityNotFoundException) { }
+}
+
+fun Context.shareProgress(steps: Long, streak: Int) {
+    val text = "I walked %,d steps today 👟 and I'm on a $streak-day streak 🔥 — tracked with Step Streak!".format(steps)
+    tryStart(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text)
+    }, "Share your progress"))
 }

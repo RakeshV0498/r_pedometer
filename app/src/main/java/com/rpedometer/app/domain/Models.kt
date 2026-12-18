@@ -23,3 +23,5 @@ data class ActivitySession(
 data class DayStats(val date: LocalDate, val steps: Long)
 
 data class Streak(val current: Int, val best: Int, val todayDone: Boolean)
+
+data class HeartStats(val avg: Long, val min: Long, val max: Long)

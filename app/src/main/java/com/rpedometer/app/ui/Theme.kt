@@ -11,33 +11,39 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-val Mint = Color(0xFF14B88A)
-val Teal = Color(0xFF0A7F66)
-val Flame = Color(0xFFFF7A2F)
-val Sky = Color(0xFF2F7BFF)
-val Grape = Color(0xFF7C4DFF)
-val Gold = Color(0xFFFFB800)
+val Emerald = Color(0xFF00E0A1)
+val Cyan = Color(0xFF22B8FF)
+val Gold = Color(0xFFFFC857)
+val Flame = Color(0xFFFF7A45)
+val Violet = Color(0xFF8B5CF6)
+val Rose = Color(0xFFFF5C8A)
+val Ink = Color(0xFF0A0F1C)
 
-val HeroBrush = Brush.linearGradient(listOf(Color(0xFF066B5B), Color(0xFF12B58A), Color(0xFF3CD6A6)))
+val AccentBrush = Brush.linearGradient(listOf(Emerald, Cyan))
+val GoldBrush = Brush.linearGradient(listOf(Gold, Flame))
 val FlameBrush = Brush.linearGradient(listOf(Color(0xFFFF512F), Color(0xFFFFA036)))
-val GrapeBrush = Brush.linearGradient(listOf(Color(0xFF5B2EFF), Color(0xFF9D6BFF)))
-val SkyBrush = Brush.linearGradient(listOf(Color(0xFF1E5BFF), Color(0xFF38B6FF)))
+val VioletBrush = Brush.linearGradient(listOf(Color(0xFF5B2EFF), Color(0xFFB07CFF)))
+val OceanBrush = Brush.linearGradient(listOf(Color(0xFF1E5BFF), Color(0xFF22B8FF)))
+val MintBrush = Brush.linearGradient(listOf(Color(0xFF00A67A), Color(0xFF2BD9A0)))
 
 @Composable
-fun StepTheme(content: @Composable () -> Unit) {
-    val scheme = if (isSystemInDarkTheme()) {
+fun isDarkTheme(mode: Int) = mode == 2 || (mode == 0 && isSystemInDarkTheme())
+
+@Composable
+fun StepTheme(themeMode: Int, content: @Composable () -> Unit) {
+    val scheme = if (isDarkTheme(themeMode)) {
         darkColorScheme(
-            primary = Mint, onPrimary = Color.White,
-            background = Color(0xFF0E1614), surface = Color(0xFF18231F),
-            surfaceVariant = Color(0xFF24332E), onSurfaceVariant = Color(0xFF9DB3AB),
-            primaryContainer = Color(0xFF123F34),
+            primary = Emerald, onPrimary = Ink,
+            background = Ink, surface = Color(0xFF131C2F), onSurface = Color(0xFFEAF0FA),
+            surfaceVariant = Color(0xFF1C2842), onSurfaceVariant = Color(0xFF8E9BB5),
+            primaryContainer = Color(0xFF0F3A39), error = Rose,
         )
     } else {
         lightColorScheme(
-            primary = Teal, onPrimary = Color.White,
-            background = Color(0xFFF2F7F5), surface = Color.White,
-            surfaceVariant = Color(0xFFE3EEEA), onSurfaceVariant = Color(0xFF5A6F67),
-            primaryContainer = Color(0xFFD3F3E8),
+            primary = Color(0xFF00A67A), onPrimary = Color.White,
+            background = Color(0xFFF3F6FB), surface = Color.White, onSurface = Color(0xFF0E1626),
+            surfaceVariant = Color(0xFFE6ECF5), onSurfaceVariant = Color(0xFF5C6B85),
+            primaryContainer = Color(0xFFD3F3E8), error = Rose,
         )
     }
     MaterialTheme(

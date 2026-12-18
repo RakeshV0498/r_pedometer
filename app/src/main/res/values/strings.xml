@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Step Streak</string>
+    <string name="widget_desc">Today\'s steps and your streak</string>
 </resources>

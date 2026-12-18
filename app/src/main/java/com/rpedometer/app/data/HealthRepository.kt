@@ -4,15 +4,20 @@ import android.content.Context
 import android.content.Intent
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.request.AggregateGroupByDurationRequest
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import com.rpedometer.app.domain.ActivitySession
 import com.rpedometer.app.domain.ActivityType
+import com.rpedometer.app.domain.HeartStats
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -33,8 +38,15 @@ class HealthRepository(private val context: Context) {
             HealthPermission.getReadPermission(ExerciseSessionRecord::class),
         )
 
+        /** Optional: richer data from watches such as Zepp. The app works without them. */
+        val extraPermissions = setOf(
+            HealthPermission.getReadPermission(HeartRateRecord::class),
+            HealthPermission.getReadPermission(SleepSessionRecord::class),
+            HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
+        )
+
         /** Also asks for background reads so reminders can show live progress. */
-        val requestedPermissions = corePermissions + HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND
+        val requestedPermissions = corePermissions + extraPermissions + HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND
 
         private const val PROVIDER = "com.google.android.apps.healthdata"
     }
@@ -51,6 +63,9 @@ class HealthRepository(private val context: Context) {
 
     suspend fun hasCorePermissions(): Boolean =
         client.permissionController.getGrantedPermissions().containsAll(corePermissions)
+
+    suspend fun hasExtraPermissions(): Boolean =
+        client.permissionController.getGrantedPermissions().containsAll(extraPermissions)
 
     /** Intent that opens the Health Connect app (data sources / permissions screen). */
     fun settingsIntent(): Intent = Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
@@ -81,6 +96,60 @@ class HealthRepository(private val context: Context) {
     suspend fun todaySteps(): Long {
         val today = LocalDate.now()
         return stepsPerDay(today, today)[today] ?: 0L
+    }
+
+    /** Steps for each hour of today, index = hour of day (0..23). */
+    suspend fun stepsByHourToday(): List<Long> {
+        val zone = ZoneId.systemDefault()
+        val start = LocalDate.now().atStartOfDay(zone).toInstant()
+        val result = client.aggregateGroupByDuration(
+            AggregateGroupByDurationRequest(
+                setOf(StepsRecord.COUNT_TOTAL),
+                TimeRangeFilter.between(start, start.plus(Duration.ofHours(24))),
+                Duration.ofHours(1),
+            )
+        )
+        val out = MutableList(24) { 0L }
+        for (g in result) {
+            val h = g.startTime.atZone(zone).hour
+            out[h] = g.result[StepsRecord.COUNT_TOTAL] ?: 0L
+        }
+        return out
+    }
+
+    suspend fun heartRateToday(): HeartStats? {
+        val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
+        val r = client.aggregate(
+            AggregateRequest(
+                setOf(HeartRateRecord.BPM_AVG, HeartRateRecord.BPM_MIN, HeartRateRecord.BPM_MAX),
+                TimeRangeFilter.between(start, Instant.now()),
+            )
+        )
+        val avg = r[HeartRateRecord.BPM_AVG] ?: return null
+        return HeartStats(avg, r[HeartRateRecord.BPM_MIN] ?: avg, r[HeartRateRecord.BPM_MAX] ?: avg)
+    }
+
+    /** Sleep recorded between yesterday 18:00 and today 14:00. */
+    suspend fun sleepLastNight(): Duration? {
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now()
+        val r = client.aggregate(
+            AggregateRequest(
+                setOf(SleepSessionRecord.SLEEP_DURATION_TOTAL),
+                TimeRangeFilter.between(
+                    today.minusDays(1).atTime(18, 0).atZone(zone).toInstant(),
+                    today.atTime(14, 0).atZone(zone).toInstant(),
+                ),
+            )
+        )
+        return r[SleepSessionRecord.SLEEP_DURATION_TOTAL]?.takeIf { !it.isZero }
+    }
+
+    suspend fun activeCaloriesToday(): Double {
+        val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
+        return client.aggregate(
+            AggregateRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), TimeRangeFilter.between(start, Instant.now()))
+        )[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: 0.0
     }
 
     suspend fun distanceTodayMeters(): Double {

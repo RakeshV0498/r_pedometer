@@ -37,4 +37,12 @@ class StreakCalculatorTest {
         assertEquals(14, StreakCalculator.nextMilestone(7))
         assertEquals(null, StreakCalculator.nextMilestone(365))
     }
+
+    @Test fun restDayDoesNotBreakStreak() {
+        // today is Friday 2026-12-18; Wednesday (3 days ago... index 2) is a rest day with no steps
+        val rest = today.minusDays(2).dayOfWeek
+        val s = StreakCalculator.compute(days(9000, 9000, 0, 9000), 8000, today, rest)
+        assertEquals(3, s.current)
+        assertEquals(2, StreakCalculator.compute(days(9000, 9000, 0, 9000), 8000, today, null).current)
+    }
 }

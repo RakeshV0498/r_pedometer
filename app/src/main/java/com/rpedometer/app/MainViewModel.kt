@@ -6,11 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.rpedometer.app.data.HealthRepository
 import com.rpedometer.app.data.Prefs
 import com.rpedometer.app.data.Settings
+import com.rpedometer.app.data.Snapshot
 import com.rpedometer.app.domain.ActivitySession
-import com.rpedometer.app.domain.DayStats
-import com.rpedometer.app.domain.Streak
-import com.rpedometer.app.domain.StreakCalculator
+import com.rpedometer.app.domain.Derived
+import com.rpedometer.app.domain.HeartStats
 import com.rpedometer.app.work.ReminderWorker
+import com.rpedometer.app.work.StepWidget
+import com.rpedometer.app.work.SyncWorker
+import java.time.Duration
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,75 +23,95 @@ import kotlinx.coroutines.launch
 
 data class UiState(
     val loading: Boolean = true,
+    val settingsLoaded: Boolean = false,
     val availability: HealthRepository.Availability = HealthRepository.Availability.AVAILABLE,
     val hasPermission: Boolean = false,
+    val hasExtras: Boolean = false,
     val settings: Settings = Settings(),
-    val todaySteps: Long = 0,
+    val stepsByDay: Map<LocalDate, Long> = emptyMap(), // up to 365 days
     val todayDistanceMeters: Double = 0.0,
-    val streak: Streak = Streak(0, 0, false),
-    val history: List<DayStats> = emptyList(), // newest first, 35 days
+    val activeKcal: Double = 0.0,
+    val hourly: List<Long> = emptyList(),
+    val heart: HeartStats? = null,
+    val sleep: Duration? = null,
     val sessions: List<ActivitySession> = emptyList(), // newest first, 35 days
     val error: String? = null,
-)
+) {
+    val todaySteps: Long get() = stepsByDay[LocalDate.now()] ?: 0L
+    val derived: Derived by lazy { Derived.compute(stepsByDay, sessions, settings) }
+}
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     val repo = HealthRepository(app)
-    /** Day the goal confetti already played, so it only fires once a day. */
-    var confettiShownFor: LocalDate? = null
     private val prefs = Prefs(app)
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
+    /** Day the goal confetti already played, so it only fires once a day. */
+    var confettiShownFor: LocalDate? = null
+
     init {
+        viewModelScope.launch {
+            prefs.settings.collect { s -> _state.update { it.copy(settings = s, settingsLoaded = true) } }
+        }
         viewModelScope.launch {
             val s = prefs.current()
             if (s.remindersEnabled) ReminderWorker.schedule(app, s.reminderHour)
+            SyncWorker.schedule(app)
         }
     }
 
     fun refresh() {
         viewModelScope.launch {
-            val settings = prefs.current()
             val availability = repo.availability()
             if (availability != HealthRepository.Availability.AVAILABLE) {
-                _state.update { it.copy(loading = false, availability = availability, settings = settings) }
+                _state.update { it.copy(loading = false, availability = availability) }
                 return@launch
             }
             if (!repo.hasCorePermissions()) {
-                _state.update {
-                    it.copy(loading = false, availability = availability, hasPermission = false, settings = settings)
-                }
+                _state.update { it.copy(loading = false, availability = availability, hasPermission = false) }
                 return@launch
             }
             try {
                 val today = LocalDate.now()
                 val steps = repo.stepsPerDay(today.minusDays(364), today)
-                val streak = StreakCalculator.compute(steps, settings.dailyGoal, today)
-                val history = (0L until 35L).map { today.minusDays(it) }.map { DayStats(it, steps[it] ?: 0L) }
                 val sessions = runCatching { repo.sessions(today.minusDays(34), today) }.getOrDefault(emptyList())
-                val dist = runCatching { repo.distanceTodayMeters() }.getOrDefault(0.0)
-                _state.value = UiState(
-                    loading = false, availability = availability, hasPermission = true, settings = settings,
-                    todaySteps = steps[today] ?: 0L, todayDistanceMeters = dist, streak = streak, history = history, sessions = sessions,
+                val extras = runCatching { repo.hasExtraPermissions() }.getOrDefault(false)
+                val s = prefs.current()
+                val next = UiState(
+                    loading = false, settingsLoaded = true, availability = availability,
+                    hasPermission = true, hasExtras = extras, settings = s, stepsByDay = steps,
+                    todayDistanceMeters = runCatching { repo.distanceTodayMeters() }.getOrDefault(0.0),
+                    activeKcal = runCatching { repo.activeCaloriesToday() }.getOrDefault(0.0),
+                    hourly = runCatching { repo.stepsByHourToday() }.getOrDefault(emptyList()),
+                    heart = runCatching { repo.heartRateToday() }.getOrNull(),
+                    sleep = runCatching { repo.sleepLastNight() }.getOrNull(),
+                    sessions = sessions,
                 )
+                _state.value = next
+                val snap = Snapshot(next.todaySteps, s.dailyGoal, next.derived.streak.current, System.currentTimeMillis())
+                prefs.saveSnapshot(snap)
+                StepWidget.refresh(getApplication(), snap)
             } catch (e: Exception) {
-                _state.update { it.copy(loading = false, hasPermission = true, settings = settings, error = e.message) }
+                _state.update { it.copy(loading = false, hasPermission = true, error = e.message) }
             }
         }
     }
 
-    fun setGoal(goal: Int) = viewModelScope.launch { prefs.setGoal(goal); refresh() }
-
-    fun setReminders(enabled: Boolean) = viewModelScope.launch {
-        prefs.setReminders(enabled)
-        val s = prefs.current()
-        if (enabled) ReminderWorker.schedule(getApplication(), s.reminderHour) else ReminderWorker.cancel(getApplication())
-        refresh()
-    }
-
-    fun setReminderHour(hour: Int) = viewModelScope.launch {
-        prefs.setReminderHour(hour)
-        if (prefs.current().remindersEnabled) ReminderWorker.schedule(getApplication(), hour)
-        refresh()
+    /** Change settings. Pass [recompute] when the change affects streaks/XP (goal, rest day). */
+    fun update(recompute: Boolean = false, f: (Settings) -> Settings) {
+        viewModelScope.launch {
+            val old = prefs.current()
+            val new = f(old)
+            prefs.save(new)
+            val app = getApplication<Application>()
+            if (new.remindersEnabled && (!old.remindersEnabled || old.reminderHour != new.reminderHour)) {
+                ReminderWorker.schedule(app, new.reminderHour)
+            } else if (!new.remindersEnabled && old.remindersEnabled) ReminderWorker.cancel(app)
+            if (recompute) {
+                _state.update { it.copy(settings = new) } // new Derived is computed lazily from the copy
+                refresh()
+            }
+        }
     }
 }

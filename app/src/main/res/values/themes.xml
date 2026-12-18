@@ -1,5 +1,12 @@
 <resources>
-    <style name="Theme.RPedometer" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.RPedometer" parent="android:Theme.Material.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">@color/ink</item>
+    </style>
+    <style name="Theme.RPedometer.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ink</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">#FF12B58A</item>
+        <item name="postSplashScreenTheme">@style/Theme.RPedometer</item>
     </style>
 </resources>

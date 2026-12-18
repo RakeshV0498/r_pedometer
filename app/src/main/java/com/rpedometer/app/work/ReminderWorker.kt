@@ -42,7 +42,9 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             val steps = repo.stepsPerDay(today.minusDays(60), today)
             val todaySteps = steps[today] ?: 0L
             if (todaySteps >= settings.dailyGoal) return Result.success() // already done, stay quiet
-            val streak = StreakCalculator.compute(steps, settings.dailyGoal, today)
+            val rest = if (settings.restDay in 1..7) java.time.DayOfWeek.of(settings.restDay) else null
+            if (today.dayOfWeek == rest) return Result.success() // rest day: no nagging
+            val streak = StreakCalculator.compute(steps, settings.dailyGoal, today, rest)
             title = if (streak.current > 0) "Protect your ${streak.current}-day streak 🔥" else "Start a streak today 🚶"
             text = Motivation.message(todaySteps, settings.dailyGoal, streak, LocalDateTime.now().hour)
         } // on failure (e.g. no background permission) the generic nudge is used
