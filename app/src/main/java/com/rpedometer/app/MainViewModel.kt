@@ -24,14 +24,17 @@ data class UiState(
     val hasPermission: Boolean = false,
     val settings: Settings = Settings(),
     val todaySteps: Long = 0,
+    val todayDistanceMeters: Double = 0.0,
     val streak: Streak = Streak(0, 0, false),
-    val history: List<DayStats> = emptyList(), // newest first, 30 days
-    val sessions: List<ActivitySession> = emptyList(), // newest first, 30 days
+    val history: List<DayStats> = emptyList(), // newest first, 35 days
+    val sessions: List<ActivitySession> = emptyList(), // newest first, 35 days
     val error: String? = null,
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     val repo = HealthRepository(app)
+    /** Day the goal confetti already played, so it only fires once a day. */
+    var confettiShownFor: LocalDate? = null
     private val prefs = Prefs(app)
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -61,11 +64,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val today = LocalDate.now()
                 val steps = repo.stepsPerDay(today.minusDays(364), today)
                 val streak = StreakCalculator.compute(steps, settings.dailyGoal, today)
-                val history = (0L until 30L).map { today.minusDays(it) }.map { DayStats(it, steps[it] ?: 0L) }
-                val sessions = runCatching { repo.sessions(today.minusDays(29), today) }.getOrDefault(emptyList())
+                val history = (0L until 35L).map { today.minusDays(it) }.map { DayStats(it, steps[it] ?: 0L) }
+                val sessions = runCatching { repo.sessions(today.minusDays(34), today) }.getOrDefault(emptyList())
+                val dist = runCatching { repo.distanceTodayMeters() }.getOrDefault(0.0)
                 _state.value = UiState(
                     loading = false, availability = availability, hasPermission = true, settings = settings,
-                    todaySteps = steps[today] ?: 0L, streak = streak, history = history, sessions = sessions,
+                    todaySteps = steps[today] ?: 0L, todayDistanceMeters = dist, streak = streak, history = history, sessions = sessions,
                 )
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, hasPermission = true, settings = settings, error = e.message) }

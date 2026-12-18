@@ -14,6 +14,7 @@ import androidx.health.connect.client.time.TimeRangeFilter
 import com.rpedometer.app.domain.ActivitySession
 import com.rpedometer.app.domain.ActivityType
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.Period
 import java.time.ZoneId
@@ -80,6 +81,13 @@ class HealthRepository(private val context: Context) {
     suspend fun todaySteps(): Long {
         val today = LocalDate.now()
         return stepsPerDay(today, today)[today] ?: 0L
+    }
+
+    suspend fun distanceTodayMeters(): Double {
+        val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
+        return client.aggregate(
+            AggregateRequest(setOf(DistanceRecord.DISTANCE_TOTAL), TimeRangeFilter.between(start, Instant.now()))
+        )[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0
     }
 
     /** Walks, rides, runs and hikes recorded by the connected apps/watch. */
