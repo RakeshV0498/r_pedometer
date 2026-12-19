@@ -125,7 +125,7 @@ fun ProfileScreen(vm: MainViewModel, state: UiState) {
                         colors = SwitchDefaults.colors(checkedTrackColor = Emerald, checkedThumbColor = Ink),
                     )
                 }
-                Text("Refreshes every couple of minutes. It needs the Notifications and Physical activity permissions — if it never appears, allow both for Step Streak in system settings.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Updates whenever you open the app and about every 15 minutes in the background. If it never appears, allow notifications for Step Streak in system settings.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 

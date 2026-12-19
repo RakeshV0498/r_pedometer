@@ -14,7 +14,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
-/** Keeps the home-screen widget fresh while the app is closed. */
+/** Keeps the home-screen widget and the notification banner fresh while the app is closed. */
 class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val prefs = Prefs(applicationContext)
@@ -29,6 +29,7 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             val snap = Snapshot(steps[today] ?: 0L, s.dailyGoal, streak.current, System.currentTimeMillis())
             prefs.saveSnapshot(snap)
             StepWidget.refresh(applicationContext, snap)
+            StepNotification.show(applicationContext, snap, s)
         }
         return Result.success()
     }
@@ -36,8 +37,8 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
     companion object {
         fun schedule(ctx: Context) {
             WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(
-                "widget_sync", ExistingPeriodicWorkPolicy.KEEP,
-                PeriodicWorkRequestBuilder<SyncWorker>(30, TimeUnit.MINUTES).build(),
+                "widget_sync", ExistingPeriodicWorkPolicy.UPDATE,
+                PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES).build(),
             )
         }
     }

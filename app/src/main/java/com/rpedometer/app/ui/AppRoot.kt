@@ -133,21 +133,15 @@ fun Context.shareProgress(steps: Long, streak: Int) {
     }, "Share your progress"))
 }
 
-/**
- * Asks for what the live step banner needs: notifications (Android 13+) and Physical activity
- * (Android 14+ requires it for a health foreground service). Only missing ones are requested.
- */
+/** Asks for the notification permission (Android 13+) needed for the step banner and reminders. */
 @Composable
 fun rememberLivePermissions(onResult: () -> Unit): () -> Unit {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val launcher = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { onResult() }
+    val launcher = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { onResult() }
     return {
-        val needed = buildList {
-            if (android.os.Build.VERSION.SDK_INT >= 33) add(android.Manifest.permission.POST_NOTIFICATIONS)
-            if (android.os.Build.VERSION.SDK_INT >= 29) add(android.Manifest.permission.ACTIVITY_RECOGNITION)
-        }.filter {
-            androidx.core.content.ContextCompat.checkSelfPermission(ctx, it) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        }
-        if (needed.isEmpty()) onResult() else launcher.launch(needed.toTypedArray())
+        val granted = android.os.Build.VERSION.SDK_INT < 33 ||
+            androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) onResult() else launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
 }

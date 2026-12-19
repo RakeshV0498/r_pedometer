@@ -11,7 +11,7 @@ import com.rpedometer.app.domain.ActivitySession
 import com.rpedometer.app.domain.Derived
 import com.rpedometer.app.domain.HeartStats
 import com.rpedometer.app.work.ReminderWorker
-import com.rpedometer.app.work.StepNotificationService
+import com.rpedometer.app.work.StepNotification
 import com.rpedometer.app.work.StepWidget
 import com.rpedometer.app.work.SyncWorker
 import java.time.Duration
@@ -97,7 +97,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val snap = Snapshot(next.todaySteps, s.dailyGoal, next.derived.streak.current, System.currentTimeMillis())
                 prefs.saveSnapshot(snap)
                 StepWidget.refresh(getApplication(), snap)
-                if (s.liveNotification) StepNotificationService.start(getApplication()) else StepNotificationService.stop(getApplication())
+                StepNotification.show(getApplication(), snap, s)
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, hasPermission = true, error = e.message) }
             }
@@ -115,8 +115,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 ReminderWorker.schedule(app, new.reminderHour)
             } else if (!new.remindersEnabled && old.remindersEnabled) ReminderWorker.cancel(app)
             if (new.liveNotification != old.liveNotification) {
-                if (new.liveNotification && _state.value.hasPermission) StepNotificationService.start(app)
-                else StepNotificationService.stop(app)
+                if (new.liveNotification) refresh() else StepNotification.hide(app)
             }
             if (recompute) {
                 _state.update { it.copy(settings = new) } // new Derived is computed lazily from the copy
