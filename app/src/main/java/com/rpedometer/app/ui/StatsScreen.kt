@@ -192,7 +192,7 @@ private fun Heatmap(state: UiState, goal: Int) {
                         val bg = when {
                             !visible -> Color.Transparent
                             steps!! >= goal -> Emerald
-                            else -> Emerald.copy(alpha = 0.10f + 0.4f * frac)
+                            else -> Emerald.copy(alpha = 0.18f + 0.45f * frac)
                         }
                         Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(bg), Alignment.Center) {
                             if (visible) Text(

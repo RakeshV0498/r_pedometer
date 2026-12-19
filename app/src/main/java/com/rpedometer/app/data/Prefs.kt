@@ -25,7 +25,7 @@ data class Settings(
     /** 0 = none, 1..7 = java.time.DayOfWeek value (Mon..Sun) that never breaks the streak. */
     val restDay: Int = 0,
     /** 0 = system, 1 = light, 2 = dark. */
-    val themeMode: Int = 2,
+    val themeMode: Int = 1,
     /** 0 = automatic (daily goal x 7). */
     val weeklyStepGoal: Int = 0,
     /** Weekly active goal in estimated heart points (WHO suggests 150). */
@@ -45,7 +45,7 @@ class Prefs(private val context: Context) {
     private val weight = intPreferencesKey("weight")
     private val miles = booleanPreferencesKey("miles")
     private val rest = intPreferencesKey("rest")
-    private val theme = intPreferencesKey("theme")
+    private val theme = intPreferencesKey("theme_v2")
     private val wSteps = intPreferencesKey("w_steps")
     private val wPoints = intPreferencesKey("w_points")
     private val sSteps = longPreferencesKey("snap_steps")

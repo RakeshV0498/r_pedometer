@@ -14,18 +14,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 // Calm, low-contrast palette: one green brand colour, flat metric colours, gentle same-hue gradients.
-val Emerald = Color(0xFF3DD6A5)
-val Cyan = Color(0xFF5AA9FF)
-val Gold = Color(0xFFF2B63D)
-val Flame = Color(0xFFFF8F5A)
-val Violet = Color(0xFF9B83F2)
-val Rose = Color(0xFFFF7A93)
+val Emerald = Color(0xFF12A37A)
+val Cyan = Color(0xFF2F86E8)
+val Gold = Color(0xFFE0A100)
+val Flame = Color(0xFFF06A2E)
+val Violet = Color(0xFF7C5CE0)
+val Rose = Color(0xFFE8506E)
 val Ink = Color(0xFF0E1416)
 
 val HeroTop = Color(0xFF14755F)
 val HeroBottom = Color(0xFF0F5C4A)
 
-val AccentBrush = Brush.linearGradient(listOf(Color(0xFF45DDAD), Color(0xFF34CC9B)))
+val AccentBrush = Brush.linearGradient(listOf(Color(0xFF34D3A3), Color(0xFF22C092)))
 val GoldBrush = Brush.linearGradient(listOf(Color(0xFFF5BC45), Color(0xFFEBA52B)))
 val FlameBrush = Brush.linearGradient(listOf(Color(0xFFF2784A), Color(0xFFE9633A)))
 val VioletBrush = Brush.linearGradient(listOf(Color(0xFF8A6DEB), Color(0xFF7657DB)))
@@ -39,9 +39,9 @@ fun isDarkTheme(mode: Int) = mode == 2 || (mode == 0 && isSystemInDarkTheme())
 fun StepTheme(themeMode: Int, content: @Composable () -> Unit) {
     val scheme = if (isDarkTheme(themeMode)) {
         darkColorScheme(
-            primary = Emerald, onPrimary = Ink,
-            background = Ink, surface = Color(0xFF182023), onSurface = Color(0xFFECF1F0),
-            surfaceVariant = Color(0xFF242E32), onSurfaceVariant = Color(0xFF93A3A4),
+            primary = Color(0xFF34D3A3), onPrimary = Ink,
+            background = Color(0xFF101618), surface = Color(0xFF1D2629), onSurface = Color(0xFFF2F6F5),
+            surfaceVariant = Color(0xFF2C373B), onSurfaceVariant = Color(0xFFB4C2C3),
             primaryContainer = Color(0xFF123B31), error = Rose,
         )
     } else {
