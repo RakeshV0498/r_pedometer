@@ -7,3 +7,6 @@ local.properties
 *.apk
 *.aab
 .kotlin/
+keystore.properties
+*.jks
+*.keystore
