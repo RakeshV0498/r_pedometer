@@ -11,6 +11,7 @@ import com.rpedometer.app.domain.ActivitySession
 import com.rpedometer.app.domain.Derived
 import com.rpedometer.app.domain.HeartStats
 import com.rpedometer.app.work.ReminderWorker
+import com.rpedometer.app.work.StepNotificationService
 import com.rpedometer.app.work.StepWidget
 import com.rpedometer.app.work.SyncWorker
 import java.time.Duration
@@ -35,6 +36,8 @@ data class UiState(
     val heart: HeartStats? = null,
     val sleep: Duration? = null,
     val sessions: List<ActivitySession> = emptyList(), // newest first, 35 days
+    val sources: List<HealthRepository.StepSource> = emptyList(),
+    val mergedToday: Long = 0L,
     val error: String? = null,
 ) {
     val todaySteps: Long get() = stepsByDay[LocalDate.now()] ?: 0L
@@ -74,24 +77,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             try {
                 val today = LocalDate.now()
-                val steps = repo.stepsPerDay(today.minusDays(364), today)
+                val s = prefs.current()
+                val steps = repo.stepsPerDay(today.minusDays(364), today, s.stepSource)
                 val sessions = runCatching { repo.sessions(today.minusDays(34), today) }.getOrDefault(emptyList())
                 val extras = runCatching { repo.hasExtraPermissions() }.getOrDefault(false)
-                val s = prefs.current()
                 val next = UiState(
                     loading = false, settingsLoaded = true, availability = availability,
                     hasPermission = true, hasExtras = extras, settings = s, stepsByDay = steps,
                     todayDistanceMeters = runCatching { repo.distanceTodayMeters() }.getOrDefault(0.0),
                     activeKcal = runCatching { repo.activeCaloriesToday() }.getOrDefault(0.0),
-                    hourly = runCatching { repo.stepsByHourToday() }.getOrDefault(emptyList()),
+                    hourly = runCatching { repo.stepsByHourToday(s.stepSource) }.getOrDefault(emptyList()),
                     heart = runCatching { repo.heartRateToday() }.getOrNull(),
                     sleep = runCatching { repo.sleepLastNight() }.getOrNull(),
                     sessions = sessions,
+                    sources = runCatching { repo.stepSourcesToday() }.getOrDefault(emptyList()),
+                    mergedToday = runCatching { repo.stepsPerDay(today, today)[today] ?: 0L }.getOrDefault(0L),
                 )
                 _state.value = next
                 val snap = Snapshot(next.todaySteps, s.dailyGoal, next.derived.streak.current, System.currentTimeMillis())
                 prefs.saveSnapshot(snap)
                 StepWidget.refresh(getApplication(), snap)
+                if (s.liveNotification) StepNotificationService.start(getApplication()) else StepNotificationService.stop(getApplication())
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, hasPermission = true, error = e.message) }
             }
@@ -108,6 +114,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (new.remindersEnabled && (!old.remindersEnabled || old.reminderHour != new.reminderHour)) {
                 ReminderWorker.schedule(app, new.reminderHour)
             } else if (!new.remindersEnabled && old.remindersEnabled) ReminderWorker.cancel(app)
+            if (new.liveNotification != old.liveNotification) {
+                if (new.liveNotification && _state.value.hasPermission) StepNotificationService.start(app)
+                else StepNotificationService.stop(app)
+            }
             if (recompute) {
                 _state.update { it.copy(settings = new) } // new Derived is computed lazily from the copy
                 refresh()

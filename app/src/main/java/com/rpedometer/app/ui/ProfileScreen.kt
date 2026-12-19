@@ -112,6 +112,47 @@ fun ProfileScreen(vm: MainViewModel, state: UiState) {
         }
 
         item {
+            SettingCard("📌 Live step counter", "Keeps today's steps in your notification bar") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (s.liveNotification) "On" else "Off", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                    Switch(
+                        s.liveNotification,
+                        { on ->
+                            if (on && Build.VERSION.SDK_INT >= 33) notif.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            vm.update { it.copy(liveNotification = on) }
+                        },
+                        colors = SwitchDefaults.colors(checkedTrackColor = Emerald, checkedThumbColor = Ink),
+                    )
+                }
+                Text("Refreshes every couple of minutes. If it never appears, allow notifications for Step Streak in system settings.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        item {
+            SettingCard("📏 Step source & accuracy", "Steps look too high? Check which app is counting them") {
+                Text("Today, by app", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(4.dp))
+                SourceLine("Health Connect merged", state.mergedToday, bold = true)
+                if (state.sources.isEmpty()) Text("No step data found yet.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                state.sources.forEach { SourceLine(it.label, it.stepsToday) }
+                Spacer(Modifier.height(10.dp))
+                Text("Count steps from", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("Auto (merged)", s.stepSource.isBlank()) { vm.update(true) { it.copy(stepSource = "") } }
+                    state.sources.forEach { src ->
+                        Chip(src.label, s.stepSource == src.packageName) { vm.update(true) { it.copy(stepSource = src.packageName) } }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Watches count wrist movement, so they often read higher than a phone. If one source is much larger than the others, pick the one that matches your real activity.",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 16.sp,
+                )
+            }
+        }
+
+        item {
             SettingCard("🔔 Evening reminder", "Only nudges you if today's goal isn't reached (and never on your rest day)") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (s.remindersEnabled) "On" else "Off", Modifier.weight(1f), fontWeight = FontWeight.Bold)
@@ -195,5 +236,13 @@ private fun Hint(name: String, how: String) {
     Column(Modifier.padding(vertical = 3.dp)) {
         Text(name, fontWeight = FontWeight.SemiBold)
         Text(how, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SourceLine(label: String, steps: Long, bold: Boolean = false) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Text(label, Modifier.weight(1f), fontWeight = if (bold) FontWeight.ExtraBold else FontWeight.Normal)
+        Text("%,d".format(steps), fontWeight = if (bold) FontWeight.ExtraBold else FontWeight.SemiBold)
     }
 }

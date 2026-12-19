@@ -23,7 +23,7 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             val repo = HealthRepository(applicationContext)
             check(repo.availability() == HealthRepository.Availability.AVAILABLE && repo.hasCorePermissions())
             val today = LocalDate.now()
-            val steps = repo.stepsPerDay(today.minusDays(120), today)
+            val steps = repo.stepsPerDay(today.minusDays(120), today, s.stepSource)
             val rest = if (s.restDay in 1..7) DayOfWeek.of(s.restDay) else null
             val streak = StreakCalculator.compute(steps, s.dailyGoal, today, rest)
             val snap = Snapshot(steps[today] ?: 0L, s.dailyGoal, streak.current, System.currentTimeMillis())

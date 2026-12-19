@@ -38,6 +38,7 @@ fun OnboardingScreen(vm: MainViewModel, state: UiState) {
     val s = state.settings
     val connect = rememberConnect(vm)
     var name by remember { mutableStateOf(s.name) }
+    val notif = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
 
     Box(Modifier.fillMaxSize()) {
         HeroBox(Modifier.fillMaxSize().clip(RoundedCornerShape(0.dp))) {}
@@ -95,7 +96,10 @@ fun OnboardingScreen(vm: MainViewModel, state: UiState) {
             }
             val last = pager.currentPage == 2
             GradientButton(if (last) "Start walking" else "Continue") {
-                if (last) vm.update { it.copy(onboarded = true) }
+                if (last) {
+                    if (android.os.Build.VERSION.SDK_INT >= 33) notif.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    vm.update { it.copy(onboarded = true) }
+                }
                 else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
             }
             if (last) Text("You can connect later in Profile", Modifier.fillMaxWidth().padding(top = 10.dp), color = Color.White.copy(0.55f), textAlign = TextAlign.Center, fontSize = 12.sp)

@@ -39,7 +39,7 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         runCatching {
             check(repo.availability() == HealthRepository.Availability.AVAILABLE && repo.hasCorePermissions())
             val today = LocalDate.now()
-            val steps = repo.stepsPerDay(today.minusDays(60), today)
+            val steps = repo.stepsPerDay(today.minusDays(60), today, settings.stepSource)
             val todaySteps = steps[today] ?: 0L
             if (todaySteps >= settings.dailyGoal) return Result.success() // already done, stay quiet
             val rest = if (settings.restDay in 1..7) java.time.DayOfWeek.of(settings.restDay) else null

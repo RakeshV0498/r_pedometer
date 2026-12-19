@@ -10,6 +10,7 @@ import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.AggregateGroupByDurationRequest
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
@@ -51,6 +52,8 @@ class HealthRepository(private val context: Context) {
         private const val PROVIDER = "com.google.android.apps.healthdata"
     }
 
+    data class StepSource(val packageName: String, val label: String, val stepsToday: Long)
+
     enum class Availability { AVAILABLE, NEEDS_INSTALL_OR_UPDATE, UNSUPPORTED }
 
     fun availability(): Availability = when (HealthConnectClient.getSdkStatus(context)) {
@@ -78,12 +81,13 @@ class HealthRepository(private val context: Context) {
     }
 
     /** Total steps per local day, inclusive of both ends. Missing days are 0. */
-    suspend fun stepsPerDay(from: LocalDate, to: LocalDate): Map<LocalDate, Long> {
+    suspend fun stepsPerDay(from: LocalDate, to: LocalDate, source: String = ""): Map<LocalDate, Long> {
         val result = client.aggregateGroupByPeriod(
             AggregateGroupByPeriodRequest(
                 metrics = setOf(StepsRecord.COUNT_TOTAL),
                 timeRangeFilter = TimeRangeFilter.between(from.atStartOfDay(), to.plusDays(1).atStartOfDay()),
                 timeRangeSlicer = Period.ofDays(1),
+                dataOriginFilter = origins(source),
             )
         )
         val map = HashMap<LocalDate, Long>()
@@ -93,13 +97,37 @@ class HealthRepository(private val context: Context) {
         return map
     }
 
+    private fun origins(source: String): Set<DataOrigin> =
+        if (source.isBlank()) emptySet() else setOf(DataOrigin(source))
+
+    /** Today's steps per app that wrote them, to spot a source that over-counts. */
+    suspend fun stepSourcesToday(): List<StepSource> {
+        val zone = ZoneId.systemDefault()
+        val start = LocalDate.now().atStartOfDay(zone).toInstant()
+        val filter = TimeRangeFilter.between(start, Instant.now().plusSeconds(60))
+        val packages = LinkedHashSet<String>()
+        var token: String? = null
+        var pages = 0
+        do {
+            val page = client.readRecords(ReadRecordsRequest(StepsRecord::class, filter, pageSize = 1000, pageToken = token))
+            page.records.forEach { packages += it.metadata.dataOrigin.packageName }
+            token = page.pageToken
+        } while (token != null && ++pages < 5)
+        return packages.map { pkg ->
+            val total = client.aggregate(
+                AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), filter, setOf(DataOrigin(pkg)))
+            )[StepsRecord.COUNT_TOTAL] ?: 0L
+            StepSource(pkg, friendlyName(pkg), total)
+        }.sortedByDescending { it.stepsToday }
+    }
+
     suspend fun todaySteps(): Long {
         val today = LocalDate.now()
         return stepsPerDay(today, today)[today] ?: 0L
     }
 
     /** Steps for each hour of today, index = hour of day (0..23). */
-    suspend fun stepsByHourToday(): List<Long> {
+    suspend fun stepsByHourToday(source: String = ""): List<Long> {
         val zone = ZoneId.systemDefault()
         val start = LocalDate.now().atStartOfDay(zone).toInstant()
         val result = client.aggregateGroupByDuration(
@@ -107,6 +135,7 @@ class HealthRepository(private val context: Context) {
                 setOf(StepsRecord.COUNT_TOTAL),
                 TimeRangeFilter.between(start, start.plus(Duration.ofHours(24))),
                 Duration.ofHours(1),
+                origins(source),
             )
         )
         val out = MutableList(24) { 0L }
@@ -205,9 +234,16 @@ class HealthRepository(private val context: Context) {
         else -> ActivityType.OTHER
     }
 
-    private fun String.toSourceName() = when {
-        contains("zepp") || contains("huami") -> "Zepp"
-        contains("fitness") || contains("gms") -> "Google Fit"
-        else -> substringAfterLast('.')
-    }
+    private fun String.toSourceName() = friendlyName(this)
+}
+
+fun friendlyName(pkg: String): String = when {
+    pkg.contains("zepp") || pkg.contains("huami") || pkg.contains("xiaomi.hm") -> "Zepp"
+    pkg.contains("apps.fitness") -> "Google Fit"
+    pkg == "com.google.android.gms" -> "Phone sensor (Google)"
+    pkg.contains("samsung") -> "Samsung Health"
+    pkg.contains("fitbit") -> "Fitbit"
+    pkg.contains("garmin") -> "Garmin"
+    pkg == "android" -> "Android system"
+    else -> pkg.substringAfterLast('.')
 }

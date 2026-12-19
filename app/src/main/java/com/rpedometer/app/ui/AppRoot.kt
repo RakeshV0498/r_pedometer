@@ -37,6 +37,15 @@ fun AppRoot(vm: MainViewModel) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var weekly by rememberSaveable { mutableStateOf(false) }
 
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val notifLauncher = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    var asked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.settings.onboarded, state.settingsLoaded) {
+        if (state.settingsLoaded && state.settings.onboarded && !asked && android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) { asked = true; notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+    }
+
     StepTheme(state.settings.themeMode) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             when {

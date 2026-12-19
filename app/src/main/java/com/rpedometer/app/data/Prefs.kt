@@ -30,6 +30,10 @@ data class Settings(
     val weeklyStepGoal: Int = 0,
     /** Weekly active goal in estimated heart points (WHO suggests 150). */
     val weeklyPointsGoal: Int = 150,
+    /** Persistent notification-bar step counter. */
+    val liveNotification: Boolean = true,
+    /** Package name of the step source to use; empty = Health Connect's merged total. */
+    val stepSource: String = "",
 )
 
 /** Last known numbers, shown by the home-screen widget. */
@@ -48,6 +52,8 @@ class Prefs(private val context: Context) {
     private val theme = intPreferencesKey("theme_v2")
     private val wSteps = intPreferencesKey("w_steps")
     private val wPoints = intPreferencesKey("w_points")
+    private val live = booleanPreferencesKey("live_notif")
+    private val source = stringPreferencesKey("step_source")
     private val sSteps = longPreferencesKey("snap_steps")
     private val sGoal = intPreferencesKey("snap_goal")
     private val sStreak = intPreferencesKey("snap_streak")
@@ -60,6 +66,7 @@ class Prefs(private val context: Context) {
             it[onboarded] ?: false, it[name] ?: "", it[height] ?: d.heightCm, it[weight] ?: d.weightKg,
             it[miles] ?: false, it[rest] ?: 0, it[theme] ?: d.themeMode,
             it[wSteps] ?: 0, it[wPoints] ?: d.weeklyPointsGoal,
+            it[live] ?: true, it[source] ?: "",
         )
     }
 
@@ -71,6 +78,7 @@ class Prefs(private val context: Context) {
             it[onboarded] = s.onboarded; it[name] = s.name; it[height] = s.heightCm; it[weight] = s.weightKg
             it[miles] = s.useMiles; it[rest] = s.restDay; it[theme] = s.themeMode
             it[wSteps] = s.weeklyStepGoal; it[wPoints] = s.weeklyPointsGoal
+            it[live] = s.liveNotification; it[source] = s.stepSource
         }
     }
 
