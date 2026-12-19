@@ -74,7 +74,11 @@ fun ProfileScreen(vm: MainViewModel, state: UiState) {
                 Slider(
                     goal, { goal = it }, onValueChangeFinished = { vm.update(true) { it.copy(dailyGoal = (goal / 250).roundToInt() * 250) } },
                     valueRange = 2000f..25000f,
-                    colors = SliderDefaults.colors(thumbColor = Emerald, activeTrackColor = Emerald),
+                    colors = SliderDefaults.colors(
+                        thumbColor = Emerald, activeTrackColor = Emerald,
+                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
+                    ),
                 )
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(5000, 8000, 10000, 12000, 15000).forEach { g ->
