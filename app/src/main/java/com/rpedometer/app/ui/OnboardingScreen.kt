@@ -38,7 +38,7 @@ fun OnboardingScreen(vm: MainViewModel, state: UiState) {
     val s = state.settings
     val connect = rememberConnect(vm)
     var name by remember { mutableStateOf(s.name) }
-    val notif = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    val askLive = rememberLivePermissions { vm.refresh() }
 
     Box(Modifier.fillMaxSize()) {
         HeroBox(Modifier.fillMaxSize().clip(RoundedCornerShape(0.dp))) {}
@@ -97,7 +97,7 @@ fun OnboardingScreen(vm: MainViewModel, state: UiState) {
             val last = pager.currentPage == 2
             GradientButton(if (last) "Start walking" else "Continue") {
                 if (last) {
-                    if (android.os.Build.VERSION.SDK_INT >= 33) notif.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    askLive()
                     vm.update { it.copy(onboarded = true) }
                 }
                 else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }

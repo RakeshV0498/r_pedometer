@@ -62,7 +62,9 @@ class StepNotificationService : Service() {
                 delay(120_000)
             }
         }
-        return START_STICKY
+        // Not sticky: if the system kills us, the app restarts the banner next time it opens.
+        // A sticky restart could run without the permissions Android 14+ requires and crash.
+        return START_NOT_STICKY
     }
 
     private suspend fun refresh() {
@@ -92,7 +94,14 @@ class StepNotificationService : Service() {
         private const val ID = 42
         private const val CHANNEL = "live_steps"
 
+        /** Android 14+ only allows a health foreground service when Physical activity access is granted. */
+        fun canRun(ctx: Context): Boolean =
+            Build.VERSION.SDK_INT < 34 ||
+                ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACTIVITY_RECOGNITION) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+
         fun start(ctx: Context) {
+            if (!canRun(ctx)) return
             try { ContextCompat.startForegroundService(ctx, Intent(ctx, StepNotificationService::class.java)) } catch (_: Exception) { }
         }
 

@@ -37,6 +37,7 @@ fun ProfileScreen(vm: MainViewModel, state: UiState) {
     val s = state.settings
     val connect = rememberConnect(vm)
     val notif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val askLive = rememberLivePermissions { vm.refresh() }
     var goal by remember(s.dailyGoal) { mutableFloatStateOf(s.dailyGoal.toFloat()) }
     var name by remember { mutableStateOf(s.name) }
 
@@ -118,13 +119,13 @@ fun ProfileScreen(vm: MainViewModel, state: UiState) {
                     Switch(
                         s.liveNotification,
                         { on ->
-                            if (on && Build.VERSION.SDK_INT >= 33) notif.launch(Manifest.permission.POST_NOTIFICATIONS)
                             vm.update { it.copy(liveNotification = on) }
+                            if (on) askLive()
                         },
                         colors = SwitchDefaults.colors(checkedTrackColor = Emerald, checkedThumbColor = Ink),
                     )
                 }
-                Text("Refreshes every couple of minutes. If it never appears, allow notifications for Step Streak in system settings.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Refreshes every couple of minutes. It needs the Notifications and Physical activity permissions — if it never appears, allow both for Step Streak in system settings.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 

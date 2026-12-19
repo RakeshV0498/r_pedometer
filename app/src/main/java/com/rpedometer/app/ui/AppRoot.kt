@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
@@ -38,15 +39,42 @@ fun AppRoot(vm: MainViewModel) {
     var weekly by rememberSaveable { mutableStateOf(false) }
 
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val notifLauncher = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    val askLive = rememberLivePermissions { vm.refresh() }
     var asked by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.settings.onboarded, state.settingsLoaded) {
-        if (state.settingsLoaded && state.settings.onboarded && !asked && android.os.Build.VERSION.SDK_INT >= 33 &&
-            androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) { asked = true; notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+        if (state.settingsLoaded && state.settings.onboarded && !asked && state.settings.liveNotification) {
+            asked = true
+            askLive()
+        }
+    }
+
+    var crash by remember {
+        mutableStateOf(com.rpedometer.app.StepApp.crashFile(ctx).takeIf { it.exists() }?.readText())
     }
 
     StepTheme(state.settings.themeMode) {
+        crash?.let { trace ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = {},
+                title = { androidx.compose.material3.Text("The app crashed last time") },
+                text = {
+                    androidx.compose.material3.Text(
+                        trace.take(1500), fontSize = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                    )
+                },
+                confirmButton = {
+                    androidx.compose.material3.TextButton({
+                        ctx.tryStart(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, trace) }, "Share crash report"))
+                    }) { androidx.compose.material3.Text("Share") }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton({
+                        com.rpedometer.app.StepApp.crashFile(ctx).delete(); crash = null
+                    }) { androidx.compose.material3.Text("Dismiss") }
+                },
+            )
+        }
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             when {
                 !state.settingsLoaded -> CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -103,4 +131,23 @@ fun Context.shareProgress(steps: Long, streak: Int) {
     tryStart(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text)
     }, "Share your progress"))
+}
+
+/**
+ * Asks for what the live step banner needs: notifications (Android 13+) and Physical activity
+ * (Android 14+ requires it for a health foreground service). Only missing ones are requested.
+ */
+@Composable
+fun rememberLivePermissions(onResult: () -> Unit): () -> Unit {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val launcher = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { onResult() }
+    return {
+        val needed = buildList {
+            if (android.os.Build.VERSION.SDK_INT >= 33) add(android.Manifest.permission.POST_NOTIFICATIONS)
+            if (android.os.Build.VERSION.SDK_INT >= 29) add(android.Manifest.permission.ACTIVITY_RECOGNITION)
+        }.filter {
+            androidx.core.content.ContextCompat.checkSelfPermission(ctx, it) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+        if (needed.isEmpty()) onResult() else launcher.launch(needed.toTypedArray())
+    }
 }
